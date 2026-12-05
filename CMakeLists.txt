@@ -81,7 +81,9 @@ if(QUEMUSIC_STRIP_SYMBOLS AND NOT MSVC AND NOT APPLE)
 endif()
 
 # LTO：合并本工程各翻译单元（Qt 动态库不参与）
-if(QUEMUSIC_ENABLE_LTO AND NOT CMAKE_BUILD_TYPE MATCHES "^[Dd]ebug$")
+# MinGW + GCC 13 的 LTO 链接会丢 qml_register_types_QueMusic（ld: plugin needed
+# to handle lto object），测试构建先禁用 LTO。
+if(QUEMUSIC_ENABLE_LTO AND NOT MINGW AND NOT CMAKE_BUILD_TYPE MATCHES "^[Dd]ebug$")
     include(CheckIPOSupported)
     check_ipo_supported(RESULT QUEMUSIC_IPO_SUPPORTED OUTPUT QUEMUSIC_IPO_ERROR LANGUAGES CXX)
     if(QUEMUSIC_IPO_SUPPORTED)
