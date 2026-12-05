@@ -47,53 +47,31 @@ Item {
         Options.warned(Playback.enqueue(title, path, artist, -1) ? "已加入播放列表" : "已在播放列表中", 1)
     }
 
-    function toggleChoose(key: var): void {
-        filePage.chooseIndex = filePage.chooseIndex.indexOf(key) === -1
+    function toggleChoose(key: var, index: int): void {
+        const on = filePage.chooseIndex.indexOf(key) === -1
+        filePage.chooseIndex = on
             ? filePage.chooseIndex.concat([key])
             : filePage.chooseIndex.filter(value => value !== key);
+        const rows = filePage.chosenRows.filter(value => value !== index)
+        if (on)
+            rows.push(index)
+        filePage.chosenRows = rows
     }
 
     function clearChoose(): void {
         filePage.dragEnd();          // 拖动中退出选择：先把顺序落库
         filePage.chooseIndex = [];
+        filePage.chosenRows = [];
         filePage.setMode = 0;
     }
 
-    // 选择变化序号：itemAtIndex 不是可观察属性，用它强制所有行重算连续段
-    property int chooseRevision: 0
-    onChooseIndexChanged: chooseRevision++
-
-    // 相邻行是否也选中：优先问场景里已存在的 delegate，离屏时再退回模型取行
-    function rowChosenAt(view: ListView, i: int): bool {
-        if (!view || i < 0 || i >= view.count)
-            return false
-        const item = view.itemAtIndex(i)
-        return item !== null && item.chosen === true
-    }
+    // 当前列表里被选中的行号：连续选中段直接按行号判断，
+    // 和收藏页 QListView 的 selectedIndices 一样是纯数据驱动，增删都即时生效。
+    property var chosenRows: []
+    onSetModeChanged: filePage.chosenRows = []
 
     // ── 连续选中段：与收藏页的选中样式共用同一套判断 ──
     // 行是否需要把上/下圆角收平，取决于相邻行是否也被选中。
-    function isChosenKey(key: var): bool {
-        return key !== undefined && key !== null && key !== ""
-                && filePage.chooseIndex.indexOf(key) !== -1
-    }
-
-    function folderKeyAt(model: var, i: int): var {
-        const entry = model && i >= 0 ? model.get(i) : null
-        return entry ? entry.folderId : -1
-    }
-
-    // 本地文件列表在搜索态使用 SearchResultModel（getRow），普通态用 LocalMusicScanner.get
-    function localFileKeyAt(i: int): string {
-        const m = localFileView.model
-        if (!m || i < 0) return ""
-        if (m.getRow) {
-            const row = m.getRow(i)
-            return row && row.fileUrl !== undefined ? row.fileUrl.toString() : ""
-        }
-        const value = m.get(i, "fileUrl")
-        return value === undefined || value === null ? "" : value.toString()
-    }
 
     // ── 文件夹拖动排序（仅选择模式）──
     // 同一时刻只拖一行，状态放页面上，两个列表共用一套，不用给每项再加覆盖层
@@ -121,10 +99,30 @@ Item {
         // 目标行只由拖到的高度决定：不读 row.y / row.index，重复调用不会连环换位
         const target = Math.round((dragTop - dragOrigin) / row.height)
         const to = Math.max(0, Math.min(view.count - 1, target))
-        if (to !== row.index) {
-            dragModel.moveFolder(row.index, to)
+        const from = row.index
+        if (to !== from) {
+            dragModel.moveFolder(from, to)
+            filePage.moveChosenRow(from, to)
             dragDirty = true
         }
+    }
+
+    // 拖动换位后，选中行号跟着一起平移，连续选中段不会错位
+    function moveChosenRow(from: int, to: int): void {
+        if (from === to) return
+        const rows = []
+        for (let i = 0; i < filePage.chosenRows.length; i++) {
+            let idx = filePage.chosenRows[i]
+            if (idx === from) {
+                idx = to
+            } else if (from < to && idx > from && idx <= to) {
+                idx -= 1
+            } else if (to < from && idx >= to && idx < from) {
+                idx += 1
+            }
+            rows.push(idx)
+        }
+        filePage.chosenRows = rows
     }
 
     function dragEnd(): void {
@@ -161,6 +159,7 @@ Item {
     function toggleAllChoose(): void {
         if (filePage.isAllChosen()) {
             filePage.chooseIndex = [];
+            filePage.chosenRows = [];
             return;
         }
         const all = [];
@@ -178,7 +177,10 @@ Item {
                 for (i = 0; i < localFileModel.count; i++) all.push(localFileModel.get(i, "fileUrl").toString());
             }
         }
+        const rows = [];
+        for (let k = 0; k < all.length; k++) rows.push(k);
         filePage.chooseIndex = all;
+        filePage.chosenRows = rows;
     }
 
     function addChosenToList(): void {
@@ -238,12 +240,14 @@ Item {
             deleteProgressDialog.open();
             localFileModel.deleteFiles(keys);
             filePage.chooseIndex = [];
+            filePage.chosenRows = [];
             return;
         default:
             return;
         }
 
         filePage.chooseIndex = [];
+        filePage.chosenRows = [];
         Options.warned("已删除 " + count + (filePage.setMode < 3 ? " 个文件夹" : " 首音乐"), 1);
     }
 
@@ -500,12 +504,10 @@ Item {
                         width: folderView.width - 16
                         property bool chosen: filePage.setMode === 1 && filePage.chooseIndex.indexOf(listfolder.folderId) !== -1
                         // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                        readonly property bool joinTop: listfolder.chosen && filePage.chooseRevision >= 0
-                                && (filePage.rowChosenAt(folderView, listfolder.index - 1)
-                                    || filePage.isChosenKey(filePage.folderKeyAt(MyFolders, listfolder.index - 1)))
-                        readonly property bool joinBottom: listfolder.chosen && filePage.chooseRevision >= 0
-                                && (filePage.rowChosenAt(folderView, listfolder.index + 1)
-                                    || filePage.isChosenKey(filePage.folderKeyAt(MyFolders, listfolder.index + 1)))
+                        readonly property bool joinTop: listfolder.chosen
+                                && filePage.chosenRows.indexOf(listfolder.index - 1) !== -1
+                        readonly property bool joinBottom: listfolder.chosen
+                                && filePage.chosenRows.indexOf(listfolder.index + 1) !== -1
                         color: "transparent"
                         // 拖动排序：被拖的行浮到上层并跟随指针（translate 不动 ListView 的布局 y）
                         readonly property bool dragging: filePage.dragRow === listfolder
@@ -605,7 +607,7 @@ Item {
                                 if (dragged) return
                                 if(filePage.setMode === 1) {
                                     selectFolderBg.flash();
-                                    filePage.toggleChoose(listfolder.folderId);
+                                    filePage.toggleChoose(listfolder.folderId, listfolder.index);
                                 } else {
                                     filePage.folderNumber = listfolder.index;
                                     Options.exitIndex = 1;
@@ -822,12 +824,10 @@ Item {
                         width: localFolderView.width - 16
                         property bool chosen: filePage.setMode === 2 && filePage.chooseIndex.indexOf(listLocalfolder.folderId) !== -1
                         // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                        readonly property bool joinTop: listLocalfolder.chosen && filePage.chooseRevision >= 0
-                                && (filePage.rowChosenAt(localFolderView, listLocalfolder.index - 1)
-                                    || filePage.isChosenKey(filePage.folderKeyAt(LocalFolders, listLocalfolder.index - 1)))
-                        readonly property bool joinBottom: listLocalfolder.chosen && filePage.chooseRevision >= 0
-                                && (filePage.rowChosenAt(localFolderView, listLocalfolder.index + 1)
-                                    || filePage.isChosenKey(filePage.folderKeyAt(LocalFolders, listLocalfolder.index + 1)))
+                        readonly property bool joinTop: listLocalfolder.chosen
+                                && filePage.chosenRows.indexOf(listLocalfolder.index - 1) !== -1
+                        readonly property bool joinBottom: listLocalfolder.chosen
+                                && filePage.chosenRows.indexOf(listLocalfolder.index + 1) !== -1
                         color: "transparent"
                         // 拖动排序：被拖的行浮到上层并跟随指针
                         readonly property bool dragging: filePage.dragRow === listLocalfolder
@@ -929,7 +929,7 @@ Item {
                                 if (dragged) return
                                 if(filePage.setMode === 2) {
                                     selectLocalFolderBg.flash();
-                                    filePage.toggleChoose(listLocalfolder.folderId);
+                                    filePage.toggleChoose(listLocalfolder.folderId, listLocalfolder.index);
                                 } else {
                                     localFileModel.folder = listLocalfolder.path;
                                     Options.exitIndex = 1
@@ -1355,16 +1355,10 @@ Item {
                     radius: Style.cubeRadius
                     property bool chosen: filePage.setMode === 3 && filePage.chooseIndex.indexOf(listfile.songId) !== -1
                     // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                    readonly property var prevSong: listfile.index > 0 && fileView.model
-                                                    ? fileView.model.get(listfile.index - 1) : null
-                    readonly property var nextSong: fileView.model
-                                                    ? fileView.model.get(listfile.index + 1) : null
-                    readonly property bool joinTop: listfile.chosen && filePage.chooseRevision >= 0
-                                                    && (filePage.rowChosenAt(fileView, listfile.index - 1)
-                                                        || (prevSong !== null && filePage.isChosenKey(prevSong.songId)))
-                    readonly property bool joinBottom: listfile.chosen && filePage.chooseRevision >= 0
-                                                    && (filePage.rowChosenAt(fileView, listfile.index + 1)
-                                                        || (nextSong !== null && filePage.isChosenKey(nextSong.songId)))
+                    readonly property bool joinTop: listfile.chosen
+                                                    && filePage.chosenRows.indexOf(listfile.index - 1) !== -1
+                    readonly property bool joinBottom: listfile.chosen
+                                                    && filePage.chosenRows.indexOf(listfile.index + 1) !== -1
                     color: Playback.player.source === listfile.path ? Theme.containColor : "transparent"
                     property int transY: 0
                     transform: Translate { y: listfile.transY }
@@ -1455,7 +1449,7 @@ Item {
                                 if (button === Qt.LeftButton) {
                                     if(filePage.setMode === 3) {
                                         selectSongBg.flash();
-                                        filePage.toggleChoose(listfile.songId);
+                                        filePage.toggleChoose(listfile.songId, listfile.index);
                                     } else {
                                         filePage.playLocalEntry(listfile.path, listfile.songTitle, listfile.artistName);
                                     }
@@ -1813,12 +1807,10 @@ Item {
                     radius: Style.cubeRadius
                     property bool chosen: filePage.setMode === 4 && filePage.chooseIndex.indexOf(listLocalFile.fileUrl.toString()) !== -1
                     // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                    readonly property bool joinTop: listLocalFile.chosen && filePage.chooseRevision >= 0
-                            && (filePage.rowChosenAt(localFileView, listLocalFile.index - 1)
-                                || filePage.isChosenKey(filePage.localFileKeyAt(listLocalFile.index - 1)))
-                    readonly property bool joinBottom: listLocalFile.chosen && filePage.chooseRevision >= 0
-                            && (filePage.rowChosenAt(localFileView, listLocalFile.index + 1)
-                                || filePage.isChosenKey(filePage.localFileKeyAt(listLocalFile.index + 1)))
+                    readonly property bool joinTop: listLocalFile.chosen
+                            && filePage.chosenRows.indexOf(listLocalFile.index - 1) !== -1
+                    readonly property bool joinBottom: listLocalFile.chosen
+                            && filePage.chosenRows.indexOf(listLocalFile.index + 1) !== -1
                     color: Playback.player.source === listLocalFile.fileUrl ? Theme.containColor : "transparent"
                     property int transY: 0
                     transform: Translate { y: listLocalFile.transY }
@@ -1914,7 +1906,7 @@ Item {
                                 if (button === Qt.LeftButton) {
                                     if(filePage.setMode === 4) {
                                         selectFileBg.flash();
-                                        filePage.toggleChoose(listLocalFile.fileUrl.toString());
+                                        filePage.toggleChoose(listLocalFile.fileUrl.toString(), listLocalFile.index);
                                     } else {
                                         filePage.playLocalEntry(listLocalFile.fileUrl.toString(), listLocalFile.songTitle, listLocalFile.artistName);
                                     }
