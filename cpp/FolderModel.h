@@ -70,6 +70,8 @@ public:
     // 拖动排序：moveFolder 只换内存顺序（视图立刻跟随），松手后 commitFolderOrder() 落库
     Q_INVOKABLE void moveFolder(int from, int to);
     Q_INVOKABLE void commitFolderOrder();
+    // 按行取整条记录：QML 里判断「相邻行是否也选中」时需要读到邻居的 folderId
+    Q_INVOKABLE QVariantMap get(int index) const;
 
     QString filterType() const { return m_filterType; }
     void setFilterType(const QString &type);
