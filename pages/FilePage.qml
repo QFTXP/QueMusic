@@ -59,30 +59,6 @@ Item {
         filePage.setMode = 0;
     }
 
-    // ── 连续选中段：与收藏页的选中样式共用同一套判断 ──
-    // 行是否需要把上/下圆角收平，取决于相邻行是否也被选中。
-    function isChosenKey(key: var): bool {
-        return key !== undefined && key !== null && key !== ""
-                && filePage.chooseIndex.indexOf(key) !== -1
-    }
-
-    function folderKeyAt(model: var, i: int): var {
-        const entry = model && i >= 0 ? model.get(i) : null
-        return entry ? entry.folderId : -1
-    }
-
-    // 本地文件列表在搜索态使用 SearchResultModel（getRow），普通态用 LocalMusicScanner.get
-    function localFileKeyAt(i: int): string {
-        const m = localFileView.model
-        if (!m || i < 0) return ""
-        if (m.getRow) {
-            const row = m.getRow(i)
-            return row && row.fileUrl !== undefined ? row.fileUrl.toString() : ""
-        }
-        const value = m.get(i, "fileUrl")
-        return value === undefined || value === null ? "" : value.toString()
-    }
-
     // ── 文件夹拖动排序（仅选择模式）──
     // 同一时刻只拖一行，状态放页面上，两个列表共用一套，不用给每项再加覆盖层
     property Item dragRow: null       // 正在拖的行
@@ -487,11 +463,6 @@ Item {
                         height: 64
                         width: folderView.width - 16
                         property bool chosen: filePage.setMode === 1 && filePage.chooseIndex.indexOf(listfolder.folderId) !== -1
-                        // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                        readonly property bool joinTop: listfolder.chosen
-                                && filePage.isChosenKey(filePage.folderKeyAt(MyFolders, listfolder.index - 1))
-                        readonly property bool joinBottom: listfolder.chosen
-                                && filePage.isChosenKey(filePage.folderKeyAt(MyFolders, listfolder.index + 1))
                         color: "transparent"
                         // 拖动排序：被拖的行浮到上层并跟随指针（translate 不动 ListView 的布局 y）
                         readonly property bool dragging: filePage.dragRow === listfolder
@@ -506,18 +477,17 @@ Item {
                         QSelectRow {
                             id: selectFolderBg
                             anchors.fill: parent
+                            anchors.topMargin: 3
+                            anchors.bottomMargin: 3
                             z: 0
                             selected: listfolder.chosen
-                            joinTop: listfolder.joinTop
-                            joinBottom: listfolder.joinBottom
                         }
 
                         Rectangle {
                             anchors.fill: parent
-                            topLeftRadius: listfolder.joinTop ? 0 : Style.cubeRadius
-                            topRightRadius: listfolder.joinTop ? 0 : Style.cubeRadius
-                            bottomLeftRadius: listfolder.joinBottom ? 0 : Style.cubeRadius
-                            bottomRightRadius: listfolder.joinBottom ? 0 : Style.cubeRadius
+                            anchors.topMargin: 3
+                            anchors.bottomMargin: 3
+                            radius: Style.labelRadius
                             color: Theme.hoverColor
                             opacity: !listfolder.chosen && foldArea.containsMouse ? 1 : 0
                             z: 1
@@ -807,11 +777,6 @@ Item {
                         height: 64
                         width: localFolderView.width - 16
                         property bool chosen: filePage.setMode === 2 && filePage.chooseIndex.indexOf(listLocalfolder.folderId) !== -1
-                        // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                        readonly property bool joinTop: listLocalfolder.chosen
-                                && filePage.isChosenKey(filePage.folderKeyAt(LocalFolders, listLocalfolder.index - 1))
-                        readonly property bool joinBottom: listLocalfolder.chosen
-                                && filePage.isChosenKey(filePage.folderKeyAt(LocalFolders, listLocalfolder.index + 1))
                         color: "transparent"
                         // 拖动排序：被拖的行浮到上层并跟随指针
                         readonly property bool dragging: filePage.dragRow === listLocalfolder
@@ -826,18 +791,17 @@ Item {
                         QSelectRow {
                             id: selectLocalFolderBg
                             anchors.fill: parent
+                            anchors.topMargin: 3
+                            anchors.bottomMargin: 3
                             z: 0
                             selected: listLocalfolder.chosen
-                            joinTop: listLocalfolder.joinTop
-                            joinBottom: listLocalfolder.joinBottom
                         }
 
                         Rectangle {
                             anchors.fill: parent
-                            topLeftRadius: listLocalfolder.joinTop ? 0 : Style.cubeRadius
-                            topRightRadius: listLocalfolder.joinTop ? 0 : Style.cubeRadius
-                            bottomLeftRadius: listLocalfolder.joinBottom ? 0 : Style.cubeRadius
-                            bottomRightRadius: listLocalfolder.joinBottom ? 0 : Style.cubeRadius
+                            anchors.topMargin: 3
+                            anchors.bottomMargin: 3
+                            radius: Style.labelRadius
                             color: Theme.hoverColor
                             opacity: !listLocalfolder.chosen && foldersArea.containsMouse ? 1 : 0
                             z: 1
@@ -1336,31 +1300,32 @@ Item {
                     id: listfile
                     height: 60
                     width: fileView.width - 16
-                    radius: Style.cubeRadius
+                    radius: Style.labelRadius
                     property bool chosen: filePage.setMode === 3 && filePage.chooseIndex.indexOf(listfile.songId) !== -1
-                    // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                    readonly property var prevSong: listfile.index > 0 && fileView.model
-                                                    ? fileView.model.get(listfile.index - 1) : null
-                    readonly property var nextSong: fileView.model
-                                                    ? fileView.model.get(listfile.index + 1) : null
-                    readonly property bool joinTop: listfile.chosen && prevSong
-                                                    && filePage.isChosenKey(prevSong.songId)
-                    readonly property bool joinBottom: listfile.chosen && nextSong
-                                                    && filePage.isChosenKey(nextSong.songId)
-                    color: Playback.player.source === listfile.path ? Theme.containColor : "transparent"
+                    color: "transparent"
                     property int transY: 0
                     transform: Translate { y: listfile.transY }
 
                     ListView.onReused: { listfile.transY = 0; listfile.opacity = 1; selectSongBg.reset(); }
                     ListView.onPooled: { listfile.transY = 0; listfile.opacity = 1; selectSongBg.reset(); }
 
+                    // 当前播放行：与选中行同样是一张内缩的圆角卡片
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.topMargin: 3
+                        anchors.bottomMargin: 3
+                        radius: Style.labelRadius
+                        color: Theme.containColor
+                        visible: Playback.player.source === listfile.path
+                    }
+
                     QSelectRow {
                         id: selectSongBg
                         anchors.fill: parent
+                        anchors.topMargin: 3
+                        anchors.bottomMargin: 3
                         z: 0
                         selected: listfile.chosen
-                        joinTop: listfile.joinTop
-                        joinBottom: listfile.joinBottom
                     }
 
                     readonly property string coverUrl: {
@@ -1370,8 +1335,6 @@ Item {
                     }
                     property string songTitle: listfile.tagTitle || listfile.name
                     property string artistName: listfile.tagArtist || listfile.artist || ""
-
-                    Behavior on color { ColorAnimation { duration: 120 } }
 
                     QPicture {
                         y: 8
@@ -1422,12 +1385,10 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                     }
                     Rectangle {
-                        width: listfile.width
-                        height: 60
-                        topLeftRadius: listfile.joinTop ? 0 : Style.cubeRadius
-                        topRightRadius: listfile.joinTop ? 0 : Style.cubeRadius
-                        bottomLeftRadius: listfile.joinBottom ? 0 : Style.cubeRadius
-                        bottomRightRadius: listfile.joinBottom ? 0 : Style.cubeRadius
+                        anchors.fill: parent
+                        anchors.topMargin: 3
+                        anchors.bottomMargin: 3
+                        radius: Style.labelRadius
                         color: Theme.hoverColor
                         opacity: !listfile.chosen && fileArea.hovered ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 128; easing.type: Easing.OutCubic } }
@@ -1792,14 +1753,9 @@ Item {
                     id: listLocalFile
                     height: 60
                     width: localFileView.width - 16
-                    radius: Style.cubeRadius
+                    radius: Style.labelRadius
                     property bool chosen: filePage.setMode === 4 && filePage.chooseIndex.indexOf(listLocalFile.fileUrl.toString()) !== -1
-                    // 连续选中段：与收藏页一致，相邻选中行之间不收圆角
-                    readonly property bool joinTop: listLocalFile.chosen
-                            && filePage.isChosenKey(filePage.localFileKeyAt(listLocalFile.index - 1))
-                    readonly property bool joinBottom: listLocalFile.chosen
-                            && filePage.isChosenKey(filePage.localFileKeyAt(listLocalFile.index + 1))
-                    color: Playback.player.source === listLocalFile.fileUrl ? Theme.containColor : "transparent"
+                    color: "transparent"
                     property int transY: 0
                     transform: Translate { y: listLocalFile.transY }
 
@@ -1807,20 +1763,28 @@ Item {
                     ListView.onReused: { listLocalFile.transY = 0; listLocalFile.opacity = 1; selectFileBg.reset(); }
                     ListView.onPooled: { listLocalFile.transY = 0; listLocalFile.opacity = 1; selectFileBg.reset(); }
 
+                    // 当前播放行：与选中行同样是一张内缩的圆角卡片
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.topMargin: 3
+                        anchors.bottomMargin: 3
+                        radius: Style.labelRadius
+                        color: Theme.containColor
+                        visible: Playback.player.source === listLocalFile.fileUrl
+                    }
+
                     QSelectRow {
                         id: selectFileBg
                         anchors.fill: parent
+                        anchors.topMargin: 3
+                        anchors.bottomMargin: 3
                         z: 0
                         selected: listLocalFile.chosen
-                        joinTop: listLocalFile.joinTop
-                        joinBottom: listLocalFile.joinBottom
                     }
 
                     readonly property string rowPath: listLocalFile.fileUrl ? listLocalFile.fileUrl.toString() : ""
                     property string songTitle: listLocalFile.title || listLocalFile.fileName
                     property string artistName: listLocalFile.artist || ""
-
-                    Behavior on color { ColorAnimation { duration: 120 } }
 
                     QPicture {
                         y: 8
@@ -1879,12 +1843,10 @@ Item {
                     }
 
                     Rectangle {
-                        width: listLocalFile.width
-                        height: 60
-                        topLeftRadius: listLocalFile.joinTop ? 0 : Style.cubeRadius
-                        topRightRadius: listLocalFile.joinTop ? 0 : Style.cubeRadius
-                        bottomLeftRadius: listLocalFile.joinBottom ? 0 : Style.cubeRadius
-                        bottomRightRadius: listLocalFile.joinBottom ? 0 : Style.cubeRadius
+                        anchors.fill: parent
+                        anchors.topMargin: 3
+                        anchors.bottomMargin: 3
+                        radius: Style.labelRadius
                         color: Theme.hoverColor
                         opacity: !listLocalFile.chosen && localFileArea.hovered ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 128; easing.type: Easing.OutCubic } }
