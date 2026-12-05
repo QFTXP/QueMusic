@@ -330,12 +330,10 @@ ListView {
             selectFlash.opacity = 0;
         }
 
-        // 选中底色：每行独立一张内缩圆角卡片，行间留缝，与本地页保持一致
+        // 选中底色：每行独立一张圆角卡片，与本地页保持一致
         Rectangle {
             id: selectBg
             anchors.fill: parent
-            anchors.topMargin: 3
-            anchors.bottomMargin: 3
             radius: Style.labelRadius
             color: Theme.containColor
             opacity: listDel.isSelected ? 1 : 0
@@ -348,8 +346,6 @@ ListView {
         Rectangle {
             id: selectFlash
             anchors.fill: parent
-            anchors.topMargin: 3
-            anchors.bottomMargin: 3
             radius: Style.labelRadius
             color: Theme.containOutColor
             opacity: 0
@@ -441,8 +437,6 @@ ListView {
         }
         Rectangle {
             anchors.fill: parent
-            anchors.topMargin: 3
-            anchors.bottomMargin: 3
             radius: Style.labelRadius
             color: Theme.hoverColor
             // 选中行不再叠悬停高光：半透明高光压在选择块上会混出一块深浅不一的色斑

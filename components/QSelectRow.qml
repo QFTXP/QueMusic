@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2025-2026 QueMusic Contributors
 //
-// 列表行的选中底色：每行独立一张圆角卡片，行与行之间留出细缝，
+// 列表行的选中底色：每行独立一张圆角卡片（行高铺满），
 // 不再把相邻选中行拼成一块。勾选/取消淡入淡出，点击再闪一层高光。
 import QtQuick
 import QueMusic 1.0
