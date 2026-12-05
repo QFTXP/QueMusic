@@ -82,11 +82,12 @@ jobs:
       - name: Signature summary
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem build\bin\QueMusic.exe) + @(Get-ChildItem dist\*.exe -ErrorAction SilentlyContinue)
-          foreach ($f in $files) {
-            $sig = Get-AuthenticodeSignature $f.FullName
-            "{0}: {1}" -f $f.Name, $sig.Status
-          } | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $files = @(Get-ChildItem build\bin\QueMusic.exe -ErrorAction SilentlyContinue) + @(Get-ChildItem dist\*.exe -ErrorAction SilentlyContinue)
+          $lines = foreach ($f in $files) {
+            try { $status = (Get-AuthenticodeSignature -LiteralPath $f.FullName).Status } catch { $status = "Unknown" }
+            "{0}: {1}" -f $f.Name, $status
+          }
+          $lines | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
