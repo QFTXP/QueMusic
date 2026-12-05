@@ -477,16 +477,12 @@ Item {
                         QSelectRow {
                             id: selectFolderBg
                             anchors.fill: parent
-                            anchors.topMargin: 3
-                            anchors.bottomMargin: 3
                             z: 0
                             selected: listfolder.chosen
                         }
 
                         Rectangle {
                             anchors.fill: parent
-                            anchors.topMargin: 3
-                            anchors.bottomMargin: 3
                             radius: Style.labelRadius
                             color: Theme.hoverColor
                             opacity: !listfolder.chosen && foldArea.containsMouse ? 1 : 0
@@ -791,16 +787,12 @@ Item {
                         QSelectRow {
                             id: selectLocalFolderBg
                             anchors.fill: parent
-                            anchors.topMargin: 3
-                            anchors.bottomMargin: 3
                             z: 0
                             selected: listLocalfolder.chosen
                         }
 
                         Rectangle {
                             anchors.fill: parent
-                            anchors.topMargin: 3
-                            anchors.bottomMargin: 3
                             radius: Style.labelRadius
                             color: Theme.hoverColor
                             opacity: !listLocalfolder.chosen && foldersArea.containsMouse ? 1 : 0
@@ -1309,11 +1301,9 @@ Item {
                     ListView.onReused: { listfile.transY = 0; listfile.opacity = 1; selectSongBg.reset(); }
                     ListView.onPooled: { listfile.transY = 0; listfile.opacity = 1; selectSongBg.reset(); }
 
-                    // 当前播放行：与选中行同样是一张内缩的圆角卡片
+                    // 当前播放行：与选中行同样的圆角卡片
                     Rectangle {
                         anchors.fill: parent
-                        anchors.topMargin: 3
-                        anchors.bottomMargin: 3
                         radius: Style.labelRadius
                         color: Theme.containColor
                         visible: Playback.player.source === listfile.path
@@ -1322,8 +1312,6 @@ Item {
                     QSelectRow {
                         id: selectSongBg
                         anchors.fill: parent
-                        anchors.topMargin: 3
-                        anchors.bottomMargin: 3
                         z: 0
                         selected: listfile.chosen
                     }
@@ -1386,8 +1374,6 @@ Item {
                     }
                     Rectangle {
                         anchors.fill: parent
-                        anchors.topMargin: 3
-                        anchors.bottomMargin: 3
                         radius: Style.labelRadius
                         color: Theme.hoverColor
                         opacity: !listfile.chosen && fileArea.hovered ? 1 : 0
@@ -1763,11 +1749,9 @@ Item {
                     ListView.onReused: { listLocalFile.transY = 0; listLocalFile.opacity = 1; selectFileBg.reset(); }
                     ListView.onPooled: { listLocalFile.transY = 0; listLocalFile.opacity = 1; selectFileBg.reset(); }
 
-                    // 当前播放行：与选中行同样是一张内缩的圆角卡片
+                    // 当前播放行：与选中行同样的圆角卡片
                     Rectangle {
                         anchors.fill: parent
-                        anchors.topMargin: 3
-                        anchors.bottomMargin: 3
                         radius: Style.labelRadius
                         color: Theme.containColor
                         visible: Playback.player.source === listLocalFile.fileUrl
@@ -1776,8 +1760,6 @@ Item {
                     QSelectRow {
                         id: selectFileBg
                         anchors.fill: parent
-                        anchors.topMargin: 3
-                        anchors.bottomMargin: 3
                         z: 0
                         selected: listLocalFile.chosen
                     }
@@ -1844,8 +1826,6 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        anchors.topMargin: 3
-                        anchors.bottomMargin: 3
                         radius: Style.labelRadius
                         color: Theme.hoverColor
                         opacity: !listLocalFile.chosen && localFileArea.hovered ? 1 : 0
