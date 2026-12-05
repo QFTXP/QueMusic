@@ -116,6 +116,20 @@ QHash<int, QByteArray> FolderModel::roleNames() const
     };
 }
 
+QVariantMap FolderModel::get(int index) const
+{
+    if (index < 0 || index >= m_items.size())
+        return {};
+    const FolderItem &item = m_items.at(index);
+    return {
+        {QStringLiteral("folderId"), item.id},
+        {QStringLiteral("id"), item.id},
+        {QStringLiteral("name"), item.name},
+        {QStringLiteral("type"), item.type},
+        {QStringLiteral("path"), item.path}
+    };
+}
+
 void FolderModel::loadFromDatabase()
 {
     const quint64 generation = m_generation.fetch_add(1) + 1;
