@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2025-2026 QueMusic Contributors
 //
-// 列表行的选中底色：每行独立一张圆角卡片（行高铺满），
-// 不再把相邻选中行拼成一块。勾选/取消淡入淡出，点击再闪一层高光。
+// 列表行的连续选中底色：与收藏页 QListView 的选中段保持同一套观感。
+// 连续选中的相邻行只在段首/段尾保留圆角，勾选/取消淡入淡出，点击再闪一层高光。
 import QtQuick
 import QueMusic 1.0
 
@@ -10,14 +10,23 @@ Rectangle {
     id: root
 
     property bool selected: false
-    property int cornerRadius: Style.labelRadius
+    property bool joinTop: false      // 上一行也被选中：上圆角收平
+    property bool joinBottom: false   // 下一行也被选中：下圆角收平
+    property int cornerRadius: Style.cubeRadius
+
+    readonly property real topRadius: root.joinTop ? 0 : root.cornerRadius
+    readonly property real bottomRadius: root.joinBottom ? 0 : root.cornerRadius
 
     color: "transparent"
 
+    // 选中底色：段内直角相接，只有段首/段尾有圆角
     Rectangle {
         id: selectBg
         anchors.fill: parent
-        radius: root.cornerRadius
+        topLeftRadius: root.topRadius
+        topRightRadius: root.topRadius
+        bottomLeftRadius: root.bottomRadius
+        bottomRightRadius: root.bottomRadius
         color: Theme.containColor
         opacity: root.selected ? 1 : 0
         // 选中/取消都淡入淡出，不再是“瞬间刷一块色”
@@ -28,7 +37,10 @@ Rectangle {
     Rectangle {
         id: flashRect
         anchors.fill: parent
-        radius: root.cornerRadius
+        topLeftRadius: root.topRadius
+        topRightRadius: root.topRadius
+        bottomLeftRadius: root.bottomRadius
+        bottomRightRadius: root.bottomRadius
         color: Theme.containOutColor
         opacity: 0
     }
