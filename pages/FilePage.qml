@@ -340,51 +340,90 @@ Item {
                 height: fileChildPage.height
                 visible: true
 
-                // 右侧操作区
-                Row {
-                    x: parent.width - width - 16
+                // 右侧操作区：普通态 / 选择态分组，组内宽度固定，出现时缩放淡入
+                QButton {
+                    id: newFolderBtn
+                    anchors.right: parent.right
+                    anchors.rightMargin: 16
                     y: 13
                     z: 2
-                    spacing: 8
-                    QButton {
-                        height: 38
-                        text: filePage.setMode === 1 ? "取消选择" : "选择"
-                        iconCharacter: "\uf09f"
-                        buttonColor: filePage.setMode === 1 ? Theme.containColor : Theme.primaryColor
-                        onClicked: {
-                            if(filePage.setMode === 1) {
-                                filePage.clearChoose();
+                    height: 38
+                    text: "新建文件夹"
+                    iconCharacter: "\uf0f8"
+                    QAlertDialog {
+                        id: dialog
+                        title: "新建文件夹"
+                        message: "为文件夹设定一个名称："
+                        isInput: true
+                        onConfirm: {
+                            if(input!=="") {
+                                MyFolders.addFolder(input, "my", "");
+                                Options.warned("已添加文件夹", 1);
                             } else {
-                                filePage.setMode = 1;
+                                Options.warned("请输入文件名",0);
                             }
                         }
                     }
-                    // 添加
+                    onClicked: dialog.open()
+                }
+                Row {
+                    anchors.right: newFolderBtn.left
+                    anchors.rightMargin: 8
+                    y: 13
+                    z: 2
+                    height: 38
+                    spacing: 8
+                    visible: filePage.setMode !== 1
+                    opacity: visible ? 1 : 0
+                    scale: visible ? 1 : 0.9
+                    transformOrigin: Item.Right
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     QButton {
                         height: 38
-                        text: "新建文件夹"
-                        iconCharacter: "\uf0f8"
-                        QAlertDialog {
-                            id: dialog
-                            title: "新建文件夹"
-                            message: "为文件夹设定一个名称："
-                            isInput: true
-                            onConfirm: {
-                                if(input!=="") {
-                                    MyFolders.addFolder(input, "my", "");
-                                    Options.warned("已添加文件夹", 1);
-                                } else {
-                                    Options.warned("请输入文件名",0);
-                                }
-                            }
-                        }
-                        onClicked: dialog.open()
+                        radius: 19
+                        borderWidth: 1
+                        text: "选择"
+                        iconCharacter: "\uf09f"
+                        buttonColor: Theme.primaryColor
+                        onClicked: filePage.setMode = 1
+                    }
+                }
+                Row {
+                    anchors.right: newFolderBtn.left
+                    anchors.rightMargin: 8
+                    y: 13
+                    z: 2
+                    height: 38
+                    spacing: 8
+                    visible: filePage.setMode === 1
+                    opacity: visible ? 1 : 0
+                    scale: visible ? 1 : 0.9
+                    transformOrigin: Item.Right
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Text {
+                        height: 38
+                        text: "已选择:" + filePage.chooseIndex.length + "项"
+                        color: Theme.textColor
+                        font.pixelSize: Style.textmain
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    QButton {
+                        height: 38
+                        radius: 19
+                        borderWidth: 1
+                        text: "取消选择"
+                        iconCharacter: "\uf09f"
+                        buttonColor: Theme.containColor
+                        onClicked: filePage.clearChoose()
                     }
                 }
 
                 QLocalView {
                     id: folderView
                     anchors.fill: parent
+                    bottomMargin: filePage.setMode !== 0 ? 80 : 24
                     model: MyFolders
                     clip: true
                     topMargin: 60
@@ -621,39 +660,76 @@ Item {
                     }
                 }
 
-                // 右侧操作区
-                Row {
-                    x: parent.width - width - 16
+                // 右侧操作区：普通态 / 选择态分组，组内宽度固定，出现时缩放淡入
+                QButton {
+                    id: importFolderBtn
+                    anchors.right: parent.right
+                    anchors.rightMargin: 16
                     y: 13
                     z: 2
+                    height: 38
+                    text: "导入目录"
+                    iconCharacter: "\uf0f1"
+                    onClicked: folderDialog.open()
+                }
+                Row {
+                    anchors.right: importFolderBtn.left
+                    anchors.rightMargin: 8
+                    y: 13
+                    z: 2
+                    height: 38
                     spacing: 8
+                    visible: filePage.setMode !== 2
+                    opacity: visible ? 1 : 0
+                    scale: visible ? 1 : 0.9
+                    transformOrigin: Item.Right
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     QButton {
                         height: 38
-                        text: filePage.setMode === 2 ? "取消选择" : "选择"
+                        radius: 19
+                        borderWidth: 1
+                        text: "选择"
                         iconCharacter: "\uf09f"
-                        buttonColor: filePage.setMode === 2 ? Theme.containColor : Theme.primaryColor
-                        onClicked: {
-                            if(filePage.setMode === 2) {
-                                filePage.clearChoose();
-                            } else {
-                                filePage.setMode = 2;
-                            }
-                        }
+                        buttonColor: Theme.primaryColor
+                        onClicked: filePage.setMode = 2
                     }
-                    // 添加
+                }
+                Row {
+                    anchors.right: importFolderBtn.left
+                    anchors.rightMargin: 8
+                    y: 13
+                    z: 2
+                    height: 38
+                    spacing: 8
+                    visible: filePage.setMode === 2
+                    opacity: visible ? 1 : 0
+                    scale: visible ? 1 : 0.9
+                    transformOrigin: Item.Right
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Text {
+                        height: 38
+                        text: "已选择:" + filePage.chooseIndex.length + "项"
+                        color: Theme.textColor
+                        font.pixelSize: Style.textmain
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     QButton {
                         height: 38
-                        text: "导入目录"
-                        iconCharacter: "\uf0f1"
-                        onClicked: {
-                            folderDialog.open();
-                        }
+                        radius: 19
+                        borderWidth: 1
+                        text: "取消选择"
+                        iconCharacter: "\uf09f"
+                        buttonColor: Theme.containColor
+                        onClicked: filePage.clearChoose()
                     }
                 }
 
                 QLocalView {
                     id: localFolderView
                     anchors.fill: parent
+                    bottomMargin: filePage.setMode !== 0 ? 80 : 24
                     model: LocalFolders
                     clip: true
                     topMargin: 60
@@ -910,6 +986,7 @@ Item {
 
             // 顶栏
             Row {
+                id: filePlayRow3
                 x: 136
                 y: 76
                 height: 36
@@ -978,34 +1055,75 @@ Item {
                 }
             }
 
-            Row {
-                x: folderMusic.width - width - 24
+            QButton {
+                id: importSongBtn
+                anchors.right: parent.right
+                anchors.rightMargin: 24
                 y: 26
+                z: 2
+                height: 40
+                width: 100
+                radius: 20
+                iconCharacter: "\uf10d"
+                text: "导入"
+                onClicked: musicfileDialog.open()
+            }
+            Row {
+                anchors.right: importSongBtn.left
+                anchors.rightMargin: 8
+                y: 26
+                z: 2
                 height: 40
                 spacing: 8
-                z: 2
+                visible: filePage.setMode !== 3
+                opacity: visible ? 1 : 0
+                scale: visible ? 1 : 0.9
+                transformOrigin: Item.Right
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 QButton {
                     height: 40
                     radius: 20
-                    text: filePage.setMode === 3 ? "取消选择" : "选择"
+                    borderWidth: 1
+                    text: "选择"
                     iconCharacter: "\uf09f"
-                    buttonColor: filePage.setMode === 3 ? Theme.containColor : Theme.primaryColor
-                    onClicked: {
-                        if(filePage.setMode === 3) {
-                            filePage.clearChoose();
-                        } else {
-                            filePage.setMode = 3;
-                        }
-                    }
+                    buttonColor: Theme.primaryColor
+                    onClicked: filePage.setMode = 3
+                }
+            }
+            Row {
+                anchors.right: importSongBtn.left
+                anchors.rightMargin: 8
+                y: 26
+                z: 2
+                height: 40
+                spacing: 8
+                visible: filePage.setMode === 3
+                opacity: visible ? 1 : 0
+                scale: visible ? 1 : 0.9
+                transformOrigin: Item.Right
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                QButton {
+                    width: songCancelBtn.width
+                    height: 40
+                    radius: 20
+                    borderWidth: 1
+                    text: "全选"
+                    buttonColor: filePage.isAllChosen() ? Theme.themeColor : Theme.primaryColor
+                    textColor: filePage.isAllChosen() ? Theme.primaryColor : Theme.fontColor
+                    tipText: filePage.isAllChosen() ? "取消全选" : "全选"
+                    onClicked: filePage.toggleAllChoose()
                 }
                 QButton {
-                    height: 40; width: 100
+                    id: songCancelBtn
+                    height: 40
                     radius: 20
-                    iconCharacter: "\uf10d"
-                    text: "导入"
-                    onClicked: {
-                        musicfileDialog.open();
-                    }
+                    borderWidth: 1
+                    text: "取消选择"
+                    iconCharacter: "\uf09f"
+                    buttonColor: Theme.containColor
+                    onClicked: filePage.clearChoose()
                 }
             }
 
@@ -1063,6 +1181,24 @@ Item {
                 }
             }
 
+            // 已选择数量：贴在搜索框左侧，与搜索框同一行
+            Text {
+                visible: opacity > 0
+                x: filterInput1.x - width - 12
+                width: Math.max(0, Math.min(implicitWidth,
+                    filterInput1.x - 12 - (filePlayRow3.x + filePlayRow3.width) - 12))
+                y: filterInput1.y
+                height: filterInput1.height
+                text: "已选择:" + filePage.chooseIndex.length + "项"
+                color: Theme.textColor
+                font.pixelSize: Style.textmain
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+                opacity: filePage.setMode === 3 ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+
             QLocalView {
                 id: fileView
                 x: 24
@@ -1071,6 +1207,7 @@ Item {
                 height: folderMusic.height - 128
                 model: folderMusic.searching ? songSearchSort : songSort
                 clip: true
+                bottomMargin: filePage.setMode !== 0 ? 80 : 24
                 // 委托已处理 onReused/onPooled，可复用
                 reuseItems: true
                 property int transY: 0
@@ -1291,6 +1428,7 @@ Item {
 
             // 顶栏
             Row {
+                id: filePlayRow4
                 x: 136
                 y: 76
                 height: 36
@@ -1356,34 +1494,74 @@ Item {
                 }
             }
 
-            Row {
-                x: localFolderMusic.width - width - 24
+            QButton {
+                id: showInFolderBtn
+                anchors.right: parent.right
+                anchors.rightMargin: 24
                 y: 26
+                z: 2
+                height: 40
+                radius: 20
+                text: "文件夹中显示"
+                iconCharacter: "\uf0fb"
+                onClicked: Qt.openUrlExternally(localFileModel.folder)
+            }
+            Row {
+                anchors.right: showInFolderBtn.left
+                anchors.rightMargin: 8
+                y: 26
+                z: 2
                 height: 40
                 spacing: 8
-                z: 2
+                visible: filePage.setMode !== 4
+                opacity: visible ? 1 : 0
+                scale: visible ? 1 : 0.9
+                transformOrigin: Item.Right
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 QButton {
                     height: 40
                     radius: 20
-                    text: filePage.setMode === 4 ? "取消选择" : "选择"
+                    borderWidth: 1
+                    text: "选择"
                     iconCharacter: "\uf09f"
-                    buttonColor: filePage.setMode === 4 ? Theme.containColor : Theme.primaryColor
-                    onClicked: {
-                        if(filePage.setMode === 4) {
-                            filePage.clearChoose();
-                        } else {
-                            filePage.setMode = 4;
-                        }
-                    }
+                    buttonColor: Theme.primaryColor
+                    onClicked: filePage.setMode = 4
+                }
+            }
+            Row {
+                anchors.right: showInFolderBtn.left
+                anchors.rightMargin: 8
+                y: 26
+                z: 2
+                height: 40
+                spacing: 8
+                visible: filePage.setMode === 4
+                opacity: visible ? 1 : 0
+                scale: visible ? 1 : 0.9
+                transformOrigin: Item.Right
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                QButton {
+                    width: localCancelBtn.width
+                    height: 40
+                    radius: 20
+                    borderWidth: 1
+                    text: "全选"
+                    buttonColor: filePage.isAllChosen() ? Theme.themeColor : Theme.primaryColor
+                    textColor: filePage.isAllChosen() ? Theme.primaryColor : Theme.fontColor
+                    tipText: filePage.isAllChosen() ? "取消全选" : "全选"
+                    onClicked: filePage.toggleAllChoose()
                 }
                 QButton {
+                    id: localCancelBtn
                     height: 40
                     radius: 20
-                    text: "文件夹中显示"
-                    iconCharacter: "\uf0fb"
-                    onClicked: {
-                        Qt.openUrlExternally(localFileModel.folder);
-                    }
+                    borderWidth: 1
+                    text: "取消选择"
+                    iconCharacter: "\uf09f"
+                    buttonColor: Theme.containColor
+                    onClicked: filePage.clearChoose()
                 }
             }
 
@@ -1441,6 +1619,24 @@ Item {
                 }
             }
 
+            // 已选择数量：贴在搜索框左侧，与搜索框同一行
+            Text {
+                visible: opacity > 0
+                x: filterInput2.x - width - 12
+                width: Math.max(0, Math.min(implicitWidth,
+                    filterInput2.x - 12 - (filePlayRow4.x + filePlayRow4.width) - 12))
+                y: filterInput2.y
+                height: filterInput2.height
+                text: "已选择:" + filePage.chooseIndex.length + "项"
+                color: Theme.textColor
+                font.pixelSize: Style.textmain
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+                opacity: filePage.setMode === 4 ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+
             QLocalView {
                 id: localFileView
                 x: 24
@@ -1449,6 +1645,7 @@ Item {
                 height: localFolderMusic.height - 128
                 model: localFolderMusic.searching ? localFileModel.searchResults : localFileModel
                 clip: true
+                bottomMargin: filePage.setMode !== 0 ? 80 : 24
                 // 委托已处理 onReused/onPooled，可复用
                 reuseItems: true
                 populate: Transition {
@@ -1745,97 +1942,68 @@ Item {
         }
     }
 
-    // 选择模式
-    Rectangle {
+    // 选择模式：批量动作收成右下角紧凑胶囊
+    QSelectBar {
         id: chooseArea
-        x: 0
-        y: filePage.height - 60
-        opacity: visible ? 1 : 0
-        width: filePage.width
-        height: 60
+        width: barRow.implicitWidth + 2 * chooseArea.padding
+        x: filePage.width - width - 24
+        y: filePage.height - height - 12
         z: 21
-        visible: filePage.setMode !== 0
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 1.0; color: Theme.sideColor }
+        opacity: filePage.setMode !== 0 ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        transform: Translate {
+            y: filePage.setMode !== 0 ? 0 : 14
+            Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         }
-        Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-        QButton {
-            shadowEnabled: false
-            x: 16
-            y: 12
-            width: 92
-            height: 36
-            radius: 20
-            borderWidth: 1
-            buttonColor: filePage.isAllChosen() ? Theme.themeColor : Theme.fullColor
-            textColor: filePage.isAllChosen() ? Theme.primaryColor : Theme.fontColor
-            text: "全选"
-            visible: filePage.setMode >= 3
-            onClicked: filePage.toggleAllChoose()
-        }
-        Rectangle {
-            x: 118
-            y: 12
-            width: 92
-            height: 36
-            radius: 20
-            color: "transparent"//Theme.fullColor
-            Text {
-                anchors.centerIn: parent
-                text: "已选择:" + filePage.chooseIndex.length + "项"
-                color: Theme.textColor
-                font.pixelSize: Style.textmain
+        Row {
+            id: barRow
+            anchors.centerIn: parent
+            spacing: 6
+            QButton {
+                shadowEnabled: false
+                height: 32
+                radius: 16
+                borderWidth: 1
+                buttonColor: Theme.themeColor
+                textColor: Theme.primaryColor
+                text: "加入播放列表"
+                // 用宽度收起而不是 visible：Row 对子项显隐不会立即重排
+                width: filePage.setMode >= 3 ? implicitContentWidth + 32 : 0
+                opacity: filePage.setMode >= 3 ? 1 : 0
+                enabled: filePage.setMode >= 3
+                onClicked: filePage.addChosenToList()
             }
-        }
-        QButton {
-            y: 12
-            x: chooseArea.width - 348
-            shadowEnabled: false
-            width: 132
-            height: 36
-            radius: 20
-            borderWidth: 1
-            buttonColor: Theme.themeColor
-            textColor: Theme.primaryColor
-            text: "加入播放列表"
-            visible: filePage.setMode >= 3
-            onClicked: filePage.addChosenToList()
-        }
-        QButton {
-            y: 12
-            x: chooseArea.width - 208
-            shadowEnabled: false
-            width: 92
-            height: 36
-            radius: 20
-            buttonColor: "#fa4642"
-            textColor: Theme.primaryColor
-            text: "删除"
-            borderWidth: 1
-            onClicked: {
-                const tip = filePage.setMode === 4 ? "这将把这些文件移入回收站，是否删除？"
-                        : filePage.setMode === 3 ? "这将从文件夹移除这些歌曲，无法恢复，是否删除？"
-                        : "这将删除这些文件夹，无法恢复，是否删除？";
-                Options.dialog.openSimpleDialog("删除", tip,
-                    function() {
-                        filePage.deleteChosen();
-                    }
-                );
+            QButton {
+                shadowEnabled: false
+                height: 32
+                radius: 16
+                borderWidth: 1
+                buttonColor: "#fa4642"
+                textColor: "#ffffff"
+                text: "删除"
+                onClicked: {
+                    const tip = filePage.setMode === 4 ? "这将把这些文件移入回收站，是否删除？"
+                            : filePage.setMode === 3 ? "这将从文件夹移除这些歌曲，无法恢复，是否删除？"
+                            : "这将删除这些文件夹，无法恢复，是否删除？";
+                    Options.dialog.openSimpleDialog("删除", tip,
+                        function() {
+                            filePage.deleteChosen();
+                        }
+                    );
+                }
             }
-        }
-        QButton {
-            y: 12
-            x: chooseArea.width - 108
-            shadowEnabled: false
-            width: 92
-            height: 36
-            radius: 20
-            buttonColor: Theme.themeColor
-            textColor: Theme.primaryColor
-            borderWidth: 1
-            text: "完成"
-            onClicked: filePage.clearChoose()
+            QButton {
+                shadowEnabled: false
+                width: 60
+                height: 32
+                radius: 16
+                borderWidth: 1
+                buttonColor: Theme.themeColor
+                textColor: Theme.primaryColor
+                text: "完成"
+                onClicked: filePage.clearChoose()
+            }
         }
     }
 
