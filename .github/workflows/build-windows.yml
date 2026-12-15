@@ -55,7 +55,13 @@ jobs:
 
       - name: Install Inno Setup
         shell: pwsh
-        run: choco install innosetup --no-progress -y
+        run: |
+          choco install innosetup --no-progress -y
+          $languageDir = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\Languages'
+          New-Item -ItemType Directory -Path $languageDir -Force | Out-Null
+          Invoke-WebRequest `
+            -Uri 'https://raw.githubusercontent.com/jrsoftware/issrc/cfdf48923178df4b4f040e038b423aa555a61ffc/Files/Languages/Unofficial/ChineseSimplified.isl' `
+            -OutFile (Join-Path $languageDir 'ChineseSimplified.isl')
 
       - name: Build installer
         shell: pwsh
