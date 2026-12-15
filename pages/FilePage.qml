@@ -12,6 +12,11 @@ Item {
 
     property int folderNumber: 0
     property int setMode: 0
+    property bool localAlbumsVisible: false
+    property bool localAlbumBrowsing: false
+    property bool changingLocalSearchText: false
+    property string selectedLocalAlbum: ""
+    property var localAlbums: []
     property list<var> chooseIndex: []            // 混合存 folderId(int) 与 fileUrl(string)
     property int localSortField: FolderListModel.Unsorted
     property bool localSortReversed: false
@@ -31,6 +36,37 @@ Item {
     }
     // 右键当前行：由 delegate 在弹菜单前写入，避免按 index 反查排序代理
     property var menuRow: ({})
+
+    function refreshLocalAlbums(): void {
+        const albums = Object.create(null);
+        for (let i = 0; i < localFileModel.count; i++) {
+            const album = (localFileModel.get(i, "album") || "").trim();
+            if (!album) continue;
+            const key = album.toLocaleLowerCase();
+            if (!albums[key]) {
+                albums[key] = {
+                    title: album,
+                    artist: localFileModel.get(i, "artist") || "",
+                    cover: localFileModel.get(i, "cover") || "",
+                    path: localFileModel.get(i, "fileUrl").toString(),
+                    count: 0
+                };
+            }
+            albums[key].count++;
+            if (!albums[key].artist && localFileModel.get(i, "artist"))
+                albums[key].artist = localFileModel.get(i, "artist");
+            if (!albums[key].cover && localFileModel.get(i, "cover"))
+                albums[key].cover = localFileModel.get(i, "cover");
+        }
+        const items = Object.keys(albums).map(key => albums[key]);
+        filePage.localAlbums = items.sort((a, b) => a.title.localeCompare(b.title));
+    }
+
+    function clearLocalSearchText(): void {
+        filePage.changingLocalSearchText = true;
+        filterInput2.text = "";
+        filePage.changingLocalSearchText = false;
+    }
 
     // 移入回收站；结果由 onDeleteFinished 提示
     function deleteLocalFile(path: string, title: string): void {
@@ -113,7 +149,7 @@ Item {
 
     function chooseTotal(): int {
         if (filePage.setMode === 3) return folderMusic.searching ? Songs.searchResults.count : Songs.rowCount();
-        if (filePage.setMode === 4) return localFolderMusic.searching ? localFileModel.searchResults.count : localFileModel.count;
+        if (filePage.setMode === 4) return localFolderMusic.searching || filePage.localAlbumBrowsing ? localFileModel.searchResults.count : localFileModel.count;
         return 0;
     }
 
@@ -136,7 +172,7 @@ Item {
                 for (i = 0; i < Songs.rowCount(); i++) all.push(Songs.get(i).songId);
             }
         } else if (filePage.setMode === 4) {
-            if (localFolderMusic.searching) {
+            if (localFolderMusic.searching || filePage.localAlbumBrowsing) {
                 for (i = 0; i < localFileModel.searchResults.count; i++) all.push(localFileModel.searchResults.getRow(i).fileUrl.toString());
             } else {
                 for (i = 0; i < localFileModel.count; i++) all.push(localFileModel.get(i, "fileUrl").toString());
@@ -241,14 +277,14 @@ Item {
     // 把「本地文件夹」里扫描到的音频文件全部加入播放列表，play=true 时立即播放
     function addAllLocalFilesToList(play: bool): void {
         const searching = localFolderMusic.searching;
-        const total = searching ? localFileModel.searchResults.count : localFileModel.count;
+        const total = searching || filePage.localAlbumBrowsing ? localFileModel.searchResults.count : localFileModel.count;
         if (total === 0) {
             Options.warned("当前文件夹没有音频文件", 0);
             return;
         }
         const rows = [];
         for (let i = 0; i < total; i++) {
-            const row = searching ? localFileModel.searchResults.getRow(i) : null;
+            const row = (searching || filePage.localAlbumBrowsing) ? localFileModel.searchResults.getRow(i) : null;
             const name = row ? (row.title || row.name) : localFileModel.get(i, "fileName");
             const path = row ? row.fileUrl.toString() : localFileModel.get(i, "fileUrl").toString();
             if (!name || !path) continue;
@@ -601,7 +637,10 @@ Item {
                     showDirs: false
                     sortField: filePage.localSortField
                     sortReversed: filePage.localSortReversed
+                    onCountChanged: filePage.refreshLocalAlbums()
+                    onMetadataReady: filePage.refreshLocalAlbums()
                     onScanFinished: function(count) {
+                        filePage.refreshLocalAlbums();
                         if (count > 0)
                             Options.warned("已加载 " + count + " 个音频文件", 1);
                     }
@@ -785,6 +824,9 @@ Item {
                                     Options.exitIndex = 1
                                     localFileModel.clearSearch();
                                     localFolderMusic.searching = false;
+                                    filePage.localAlbumsVisible = false;
+                                    filePage.localAlbumBrowsing = false;
+                                    filePage.selectedLocalAlbum = "";
                                     localFolderMusic.opened(listLocalfolder.name,"");
                                 }
                             }
@@ -1327,7 +1369,7 @@ Item {
                     onClicked: {
                         localFileModel.clearSearch();
                         localFolderMusic.searching = false;
-                        filterInput2.text = "";
+                        filePage.clearLocalSearchText();
                         localFileModel.rescan();
                         localFileView.scrollTop();
                         Options.warned("已刷新当前列表", 1);
@@ -1352,6 +1394,36 @@ Item {
                             filePage.localSortReversed = filePage.localSortOptions[i].desc;
                             localFileView.scrollTop();
                         }
+                    }
+                }
+                QButton {
+                    width: 64
+                    height: 36
+                    radius: Style.labelRadius
+                    text: "歌曲"
+                    buttonColor: !filePage.localAlbumsVisible ? Theme.containColor : Theme.sideColor
+                    onClicked: {
+                        filePage.localAlbumsVisible = false;
+                        filePage.localAlbumBrowsing = false;
+                        filePage.selectedLocalAlbum = "";
+                        localFileModel.clearSearch();
+                        localFolderMusic.searching = false;
+                        filePage.clearLocalSearchText();
+                    }
+                }
+                QButton {
+                    width: 64
+                    height: 36
+                    radius: Style.labelRadius
+                    text: "专辑"
+                    buttonColor: filePage.localAlbumsVisible ? Theme.containColor : Theme.sideColor
+                    onClicked: {
+                        filePage.localAlbumsVisible = true;
+                        filePage.localAlbumBrowsing = false;
+                        filePage.selectedLocalAlbum = "";
+                        localFileModel.clearSearch();
+                        localFolderMusic.searching = false;
+                        filePage.clearLocalSearchText();
                     }
                 }
             }
@@ -1402,7 +1474,10 @@ Item {
                 font.pixelSize: Style.text
                 verticalAlignment: Text.AlignVCenter
                 selectionColor: Theme.containColor
-                onTextChanged: filterDebounce2.restart()
+                onTextChanged: {
+                    if (!filePage.changingLocalSearchText)
+                        filterDebounce2.restart();
+                }
                 background: Rectangle {
                     radius: Style.labelRadius
                     color: Theme.primaryColor
@@ -1420,9 +1495,11 @@ Item {
                     iconSize: 15
                     buttonColor: "transparent"
                     onClicked: {
-                        filterInput2.text = "";
+                        filePage.clearLocalSearchText();
                         localFileModel.clearSearch();
                         localFolderMusic.searching = false;
+                        filePage.localAlbumBrowsing = false;
+                        filePage.selectedLocalAlbum = "";
                     }
                 }
                 Timer {
@@ -1433,11 +1510,112 @@ Item {
                         if (t === "") {
                             localFileModel.clearSearch();
                             localFolderMusic.searching = false;
+                            filePage.localAlbumBrowsing = false;
+                            filePage.selectedLocalAlbum = "";
                         } else {
+                            filePage.localAlbumsVisible = false;
+                            filePage.localAlbumBrowsing = false;
+                            filePage.selectedLocalAlbum = "";
                             localFolderMusic.searching = true;
                             localFileModel.startSearch(t);
                         }
                     }
+                }
+            }
+
+            GridView {
+                id: localAlbumView
+                x: 24
+                y: 128
+                width: localFolderMusic.width - 32
+                height: localFolderMusic.height - 128
+                visible: filePage.localAlbumsVisible && !filePage.localAlbumBrowsing && !localFolderMusic.searching
+                clip: true
+                cellWidth: 176
+                cellHeight: 224
+                model: filePage.localAlbums
+                Text {
+                    anchors.centerIn: parent
+                    visible: localAlbumView.count === 0
+                    text: "当前文件夹没有可识别的专辑"
+                    color: Theme.textColor
+                    font.pixelSize: Style.text
+                }
+                delegate: Rectangle {
+                    id: albumCard
+                    required property var modelData
+                    width: 160
+                    height: 208
+                    radius: Style.labelRadius
+                    color: "transparent"
+
+                    QPicture {
+                        x: 8
+                        y: 8
+                        width: 144
+                        height: 144
+                        image: albumCard.modelData.cover || MusicApi.readLocalCoverHint(albumCard.modelData.path)
+                        radius1: 10
+                        radius2: 10
+                        radius3: 10
+                        radius4: 10
+                    }
+                    Text {
+                        x: 8
+                        y: 158
+                        width: 144
+                        height: 22
+                        text: albumCard.modelData.title
+                        color: Theme.fontColor
+                        font.pixelSize: Style.text
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        x: 8
+                        y: 182
+                        width: 144
+                        height: 18
+                        text: (albumCard.modelData.artist || "未知歌手") + " · " + albumCard.modelData.count + " 首"
+                        color: Theme.textColor
+                        font.pixelSize: Style.textTip
+                        elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Style.labelRadius
+                        color: Theme.hoverColor
+                        opacity: albumHover.hovered ? 0.55 : 0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                    }
+                    HoverHandler { id: albumHover }
+                    TapHandler {
+                        onTapped: {
+                            filePage.selectedLocalAlbum = albumCard.modelData.title;
+                            filePage.localAlbumBrowsing = true;
+                            filePage.localAlbumsVisible = false;
+                            localFolderMusic.searching = false;
+                            localFileModel.startAlbumSearch(filePage.selectedLocalAlbum);
+                        }
+                    }
+                }
+            }
+
+            QButton {
+                x: 24
+                y: 76
+                width: 104
+                height: 36
+                radius: Style.labelRadius
+                visible: filePage.localAlbumBrowsing
+                text: "‹ 专辑"
+                buttonColor: Theme.sideColor
+                onClicked: {
+                    filePage.localAlbumBrowsing = false;
+                    filePage.localAlbumsVisible = true;
+                    filePage.selectedLocalAlbum = "";
+                    localFileModel.clearSearch();
+                    localFileView.scrollTop();
                 }
             }
 
@@ -1447,7 +1625,8 @@ Item {
                 y: 128
                 width: localFolderMusic.width - 32
                 height: localFolderMusic.height - 128
-                model: localFolderMusic.searching ? localFileModel.searchResults : localFileModel
+                visible: !filePage.localAlbumsVisible
+                model: (localFolderMusic.searching || filePage.localAlbumBrowsing) ? localFileModel.searchResults : localFileModel
                 clip: true
                 // 委托已处理 onReused/onPooled，可复用
                 reuseItems: true

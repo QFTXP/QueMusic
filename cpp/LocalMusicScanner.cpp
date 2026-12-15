@@ -100,6 +100,7 @@ void LocalScanWorker::run()
         e.coverUrl = CoverHelper::readCoverFromTag(e.path, cacheDir, &meta);
         e.title = meta.title;
         e.artist = meta.artist;
+        e.album = meta.album;
         e.duration = meta.duration;
         if (i - chunkStart == 49 || i == total - 1) {
             emit enriched(gen, chunkStart, list.mid(chunkStart, i + 1 - chunkStart));
@@ -113,7 +114,7 @@ void LocalScanWorker::run()
 }
 
 // worker 线程执行；分批 emit 让 UI 边收边显示
-void LocalScanWorker::search(const QString &needle, quint64 searchGeneration)
+void LocalScanWorker::search(const QString &needle, quint64 searchGeneration, bool albumOnly)
 {
     const int total = m_index.size();
     if (needle.isEmpty() || total == 0) {
@@ -127,9 +128,12 @@ void LocalScanWorker::search(const QString &needle, quint64 searchGeneration)
     int hits = 0;
     for (int i = 0; i < total; ++i) {
         const LocalFileEntry &e = m_index.at(i);
-        if (!e.name.contains(needle, Qt::CaseInsensitive)
-                && !e.title.contains(needle, Qt::CaseInsensitive)
-                && !e.artist.contains(needle, Qt::CaseInsensitive)) {
+        const bool matches = albumOnly
+            ? e.album.compare(needle, Qt::CaseInsensitive) == 0
+            : e.name.contains(needle, Qt::CaseInsensitive)
+                || e.title.contains(needle, Qt::CaseInsensitive)
+                || e.artist.contains(needle, Qt::CaseInsensitive);
+        if (!matches) {
             continue;
         }
         batch.append(i);
@@ -245,6 +249,7 @@ QVariant LocalMusicScanner::data(const QModelIndex &index, int role) const
     case FileUrlRole:      return QUrl::fromLocalFile(e.path);
     case TitleRole:        return e.title;
     case ArtistRole:       return e.artist;
+    case AlbumRole:        return e.album;
     case CoverUrlRole:     return e.coverUrl;
     case DurationRole:     return e.duration;
     default:               return {};
@@ -260,6 +265,7 @@ QHash<int, QByteArray> LocalMusicScanner::roleNames() const
         {FileUrlRole,      "fileUrl"},
         {TitleRole,        "title"},
         {ArtistRole,       "artist"},
+        {AlbumRole,        "album"},
         {CoverUrlRole,     "cover"},
         {DurationRole,     "duration"}
     };
@@ -283,6 +289,8 @@ QVariant LocalMusicScanner::get(int index, const QString &role) const
         return e.title;
     if (r == QStringLiteral("artist"))
         return e.artist;
+    if (r == QStringLiteral("album"))
+        return e.album;
     if (r == QStringLiteral("cover"))
         return e.coverUrl;
     if (r == QStringLiteral("duration"))
@@ -441,6 +449,28 @@ void LocalMusicScanner::startSearch(const QString &text)
     }, Qt::QueuedConnection);
 }
 
+void LocalMusicScanner::startAlbumSearch(const QString &album)
+{
+    const QString needle = album.trimmed();
+    m_searchResults->clearRows();
+    if (needle.isEmpty()) {
+        clearSearch();
+        return;
+    }
+
+    if (!m_searchActive) {
+        m_searchActive = true;
+        emit searchActiveChanged();
+    }
+
+    m_searchText = needle;
+    const quint64 searchGeneration = m_searchGeneration.fetch_add(1) + 1;
+    LocalScanWorker *worker = m_worker;
+    QMetaObject::invokeMethod(worker, [worker, needle, searchGeneration] {
+        worker->search(needle, searchGeneration, true);
+    }, Qt::QueuedConnection);
+}
+
 void LocalMusicScanner::clearSearch()
 {
     m_searchGeneration.fetch_add(1);
@@ -471,6 +501,7 @@ void LocalMusicScanner::onWorkerSearchBatch(quint64 searchGeneration, const QLis
         row.modified = e.modified;
         row.title = e.title;
         row.artist = e.artist;
+        row.singer = e.artist;
         row.coverUrl = e.coverUrl;
         row.duration = e.duration;
         batch.append(row);
@@ -519,11 +550,12 @@ void LocalMusicScanner::onWorkerEnriched(quint64 gen, int startIndex, QList<Loca
         LocalFileEntry &dst = m_entries[startIndex + i];
         dst.title = chunk[i].title;
         dst.artist = chunk[i].artist;
+        dst.album = chunk[i].album;
         dst.coverUrl = chunk[i].coverUrl;
         dst.duration = chunk[i].duration;
     }
     emit dataChanged(index(startIndex), index(last),
-                     {TitleRole, ArtistRole, CoverUrlRole, DurationRole});
+                     {TitleRole, ArtistRole, AlbumRole, CoverUrlRole, DurationRole});
 }
 
 void LocalMusicScanner::onWorkerEnrichDone(quint64 gen, int count)

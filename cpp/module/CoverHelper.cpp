@@ -318,12 +318,13 @@ CoverHelper::Metadata CoverHelper::readMetadata(const QFileInfo &fileInfo, TagLi
             const QJsonObject object = doc.object();
             meta.title = jsonFirst(object, { "title", "name", "TITLE" });
             meta.artist = jsonFirst(object, { "artist", "singer", "songer", "ARTIST" });
+            meta.album = jsonFirst(object, { "album", "ALBUM" });
             const QJsonValue duration = object.value(QStringLiteral("duration"));
             meta.duration = duration.isString() ? duration.toString().toInt() : duration.toInt();
         }
     }
 
-    if (!meta.title.isEmpty() && !meta.artist.isEmpty() && meta.duration > 0)
+    if (!meta.title.isEmpty() && !meta.artist.isEmpty() && !meta.album.isEmpty() && meta.duration > 0)
         return meta;
 
     Metadata fromTag;
@@ -337,6 +338,7 @@ CoverHelper::Metadata CoverHelper::readMetadata(const QFileInfo &fileInfo, TagLi
 
     if (meta.title.isEmpty()) meta.title = fromTag.title;
     if (meta.artist.isEmpty()) meta.artist = fromTag.artist;
+    if (meta.album.isEmpty()) meta.album = fromTag.album;
     if (meta.duration <= 0) meta.duration = fromTag.duration;
     return meta;
 }
@@ -350,6 +352,7 @@ CoverHelper::Metadata CoverHelper::metadataFromTag(TagLib::FileRef &ref)
     if (const TagLib::Tag *tag = ref.tag()) {
         meta.title = tagToQString(tag->title());
         meta.artist = tagToQString(tag->artist());
+        meta.album = tagToQString(tag->album());
     }
 
     const TagLib::PropertyMap properties = ref.file()->properties();
@@ -357,6 +360,8 @@ CoverHelper::Metadata CoverHelper::metadataFromTag(TagLib::FileRef &ref)
         meta.title = propertyFirst(properties, { "TITLE" });
     if (meta.artist.isEmpty())
         meta.artist = propertyFirst(properties, { "ARTIST", "ALBUMARTIST" });
+    if (meta.album.isEmpty())
+        meta.album = propertyFirst(properties, { "ALBUM" });
 
     if (const TagLib::AudioProperties *audio = ref.audioProperties())
         meta.duration = audio->lengthInSeconds();

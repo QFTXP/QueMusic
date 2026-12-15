@@ -38,6 +38,7 @@ public:
     struct Metadata {
         QString title;
         QString artist;
+        QString album;
         int duration = 0;
     };
 

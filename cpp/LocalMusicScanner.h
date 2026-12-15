@@ -24,6 +24,7 @@ struct LocalFileEntry {
     QDateTime modified;
     QString title;
     QString artist;
+    QString album;
     QString coverUrl;
     int duration = 0;
 };
@@ -44,7 +45,7 @@ public:
     std::atomic<quint64> generation{0};
 
     // worker 线程执行：匹配最近一次扫描结果，分批回传命中行下标
-    void search(const QString &needle, quint64 searchGeneration);
+    void search(const QString &needle, quint64 searchGeneration, bool albumOnly = false);
 
 public slots:
     void run();
@@ -90,6 +91,7 @@ public:
         FileModifiedRole,
         TitleRole,
         ArtistRole,
+        AlbumRole,
         CoverUrlRole,
         DurationRole
     };
@@ -108,6 +110,7 @@ public:
 
     // 资源管理器式搜索：匹配在扫描线程执行，命中行分批追加进 searchResults
     Q_INVOKABLE void startSearch(const QString &text);
+    Q_INVOKABLE void startAlbumSearch(const QString &album);
     Q_INVOKABLE void clearSearch();
 
     // 重新扫描当前目录:startScan()
