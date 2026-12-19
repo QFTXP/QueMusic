@@ -30,6 +30,9 @@ fi
 
 # ---------- 1. 安装系统 Qt（Arch 当前为 6.12）与构建依赖 ----------
 echo "==> [1/5] 同步仓库并安装依赖（系统 Qt）..."
+# 官方镜像没跑过 pacman-key --init，keyring 包的安装钩子会报
+# "There is no secret key available to sign with"（不影响验签，只是日志噪音）
+pacman-key --init >/dev/null 2>&1 || true
 # 先单独刷新 keyring 再全量升级：官方镜像里的 keyring 可能落后于仓库签名。
 pacman -Sy --noconfirm
 pacman -S --noconfirm archlinux-keyring || true
@@ -66,6 +69,18 @@ BUILD_BASE=/tmp/makepkg-build
 rm -rf "$BUILD_BASE"
 mkdir -p "$BUILD_BASE"
 chown builder:builder "$BUILD_BASE"
+
+# SRCDEST / SRCPKGDEST / LOGDEST 未设置时默认回落到 $startdir（仓库挂载目录，
+# 归宿主机 runner 所有，builder 无写权限），makepkg 启动时的目录检查会直接
+# 报 "You do not have write permission for the directory $SRCDEST" 并退出 11。
+# 与 BUILDDIR/PKGDEST 一样统一指到容器本地可写目录。
+mkdir -p "$BUILD_BASE/src" "$BUILD_BASE/srcpkg" "$BUILD_BASE/logs"
+chown builder:builder "$BUILD_BASE"/{src,srcpkg,logs}
+cat >> "$MAKEPKG_CONF" <<EOF
+SRCDEST='${BUILD_BASE}/src'
+SRCPKGDEST='${BUILD_BASE}/srcpkg'
+LOGDEST='${BUILD_BASE}/logs'
+EOF
 
 # ---------- 3. namcap PKGBUILD + makepkg ----------
 echo "==> [3/5] namcap 检查 PKGBUILD + makepkg 构建..."
